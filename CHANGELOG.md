@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Per-row arbitrary History colours (Set/Clear Color) without creating neon_* tags.
 - Layer toggles for arbitrary colours and tag rules; per-rule enable checkbox.
 - "To Top" and "To Bottom" buttons for rule precedence.
-- Arbitrary colours, tag rules, and layer toggles are saved with the ZAP session.
+- Arbitrary colours, tag rules, and layer toggles are now persisted with the ZAP session (they survive restarting that session). They are still lost if the session is discarded.
 
 ### Fixed
 - Tag combobox selection is retained when adding or reordering rules.

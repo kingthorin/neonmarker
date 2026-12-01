@@ -87,18 +87,38 @@ class NeonmarkerDao implements NeonmarkerStore {
     public void saveRules(List<ColorMapping> rules) {
         write(
                 pm -> {
-                    pm.newQuery(TagRuleEntry.class).deletePersistentAll();
+                    Query<TagRuleEntry> query = pm.newQuery(TagRuleEntry.class);
+                    query.setOrdering("sortOrder ASC");
+                    List<TagRuleEntry> existing = query.executeList();
                     int order = 0;
                     for (ColorMapping rule : rules) {
                         if (rule.getTag() == null) {
                             continue;
                         }
-                        pm.makePersistent(
-                                new TagRuleEntry(
-                                        order++,
-                                        rule.getTag(),
-                                        rule.getColor().getRGB(),
-                                        rule.isEnabled()));
+                        int rgb = rule.getColor().getRGB();
+                        if (order >= existing.size()) {
+                            pm.makePersistent(
+                                    new TagRuleEntry(order, rule.getTag(), rgb, rule.isEnabled()));
+                        } else {
+                            // Reuse rows by position; only changed fields are written.
+                            TagRuleEntry entry = existing.get(order);
+                            if (order != entry.getSortOrder()) {
+                                entry.setSortOrder(order);
+                            }
+                            if (!rule.getTag().equals(entry.getTag())) {
+                                entry.setTag(rule.getTag());
+                            }
+                            if (rgb != entry.getColor()) {
+                                entry.setColor(rgb);
+                            }
+                            if (rule.isEnabled() != entry.isEnabled()) {
+                                entry.setEnabled(rule.isEnabled());
+                            }
+                        }
+                        order++;
+                    }
+                    if (order < existing.size()) {
+                        pm.deletePersistentAll(existing.subList(order, existing.size()));
                     }
                 });
     }

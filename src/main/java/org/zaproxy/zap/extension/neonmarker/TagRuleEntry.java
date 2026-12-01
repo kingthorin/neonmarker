@@ -35,7 +35,6 @@ class TagRuleEntry {
     @Column(name = "ID")
     private long id;
 
-    @SuppressWarnings("unused")
     @Column(name = "SORT_ORDER")
     private int sortOrder;
 
@@ -57,15 +56,35 @@ class TagRuleEntry {
         this.enabled = enabled;
     }
 
+    int getSortOrder() {
+        return sortOrder;
+    }
+
+    void setSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
     String getTag() {
         return tag;
+    }
+
+    void setTag(String tag) {
+        this.tag = tag;
     }
 
     int getColor() {
         return color;
     }
 
+    void setColor(int color) {
+        this.color = color;
+    }
+
     boolean isEnabled() {
         return enabled;
+    }
+
+    void setEnabled(boolean enabled) {
+        this.enabled = enabled;
     }
 }

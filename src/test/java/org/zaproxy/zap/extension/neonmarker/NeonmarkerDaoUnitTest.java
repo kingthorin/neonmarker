@@ -24,9 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.jdo.JDOHelper;
+import javax.jdo.PersistenceManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -106,6 +109,57 @@ class NeonmarkerDaoUnitTest {
     }
 
     @Test
+    void shouldUpdateRuleRowsInPlace() {
+        // Given
+        ColorMapping a = new ColorMapping("A", Color.RED);
+        ColorMapping b = new ColorMapping("B", Color.BLUE);
+        dao.saveRules(List.of(a, b));
+        List<Object> idsBefore = ruleRowIds();
+        // When
+        b.setEnabled(false);
+        a.setColor(Color.GREEN);
+        dao.saveRules(List.of(a, b));
+        // Then
+        assertEquals(idsBefore, ruleRowIds());
+        List<ColorMapping> rules = dao.loadRules();
+        assertEquals(Color.GREEN, rules.get(0).getColor());
+        assertFalse(rules.get(1).isEnabled());
+    }
+
+    @Test
+    void shouldRenumberRuleRowsWithGaps() {
+        // Given
+        PersistenceManager pm = TableJdo.getPmf().getPersistenceManager();
+        try {
+            pm.makePersistent(new TagRuleEntry(5, "A", Color.RED.getRGB(), true));
+            pm.makePersistent(new TagRuleEntry(9, "B", Color.BLUE.getRGB(), true));
+        } finally {
+            pm.close();
+        }
+        // When
+        dao.saveRules(List.of(new ColorMapping("A", Color.RED), new ColorMapping("B", Color.BLUE)));
+        // Then
+        assertEquals(List.of(0, 1), ruleSortOrders());
+    }
+
+    @Test
+    void shouldDeleteSurplusRuleRows() {
+        // Given
+        dao.saveRules(
+                List.of(
+                        new ColorMapping("A", Color.RED),
+                        new ColorMapping("B", Color.BLUE),
+                        new ColorMapping("C", Color.GREEN)));
+        // When
+        dao.saveRules(List.of(new ColorMapping("C", Color.GREEN)));
+        // Then
+        List<ColorMapping> rules = dao.loadRules();
+        assertEquals(1, rules.size());
+        assertEquals("C", rules.get(0).getTag());
+        assertEquals(1, ruleRowIds().size());
+    }
+
+    @Test
     void shouldInsertUpdateAndDeleteHistoryColors() {
         // Given
         dao.putHistoryColors(List.of(1, 2), Color.RED);
@@ -129,5 +183,35 @@ class NeonmarkerDaoUnitTest {
                         NeonmarkerColorService.SETTING_TAG_LAYER, "false",
                         NeonmarkerColorService.SETTING_ARBITRARY_LAYER, "true"),
                 dao.loadSettings());
+    }
+
+    private static List<Object> ruleRowIds() {
+        PersistenceManager pm = TableJdo.getPmf().getPersistenceManager();
+        try {
+            var query = pm.newQuery(TagRuleEntry.class);
+            query.setOrdering("sortOrder ASC");
+            List<Object> ids = new ArrayList<>();
+            for (TagRuleEntry entry : query.executeList()) {
+                ids.add(JDOHelper.getObjectId(entry));
+            }
+            return ids;
+        } finally {
+            pm.close();
+        }
+    }
+
+    private static List<Integer> ruleSortOrders() {
+        PersistenceManager pm = TableJdo.getPmf().getPersistenceManager();
+        try {
+            var query = pm.newQuery(TagRuleEntry.class);
+            query.setOrdering("sortOrder ASC");
+            List<Integer> orders = new ArrayList<>();
+            for (TagRuleEntry entry : query.executeList()) {
+                orders.add(entry.getSortOrder());
+            }
+            return orders;
+        } finally {
+            pm.close();
+        }
     }
 }
