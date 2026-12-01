@@ -6,19 +6,33 @@
 </HEAD>
 <BODY>
 	<H1>Neonmarker</H1>
-	<p>Neonmarker add-on, which colours History table entries based on
-		tags.</p>
+	<p>The Neonmarker add-on colours History table entries.</p>
 	<p>
-		The add-on also facilitates colouring arbitrary messages in the
-		History table via a right-click context menu. Tags are added to the
-		selected messages to deliver the necessary colouring. Neonmarker's
-		custom tags take the form
-		<code>neon_UUID</code>
-		, for example:
-		<code>neon_e8b1d1e6-9dd4-4996-bc02-de2213986352</code>
-		. Another context menu item provides functionality to remove
-		Neonmarker's custom tags.
+		Arbitrary colours can be set on selected History entries via the
+		right-click <b>Neonmarker</b> context menu: <b>Select/Set Color</b>
+		applies a colour and <b>Clear Color</b> removes it.
 	</p>
+	<p>Tag rules, managed in the Neonmarker panel, colour entries that
+		have a given tag. Rules are checked from top to bottom and the first
+		enabled rule matching one of an entry's tags wins. An arbitrary colour
+		takes precedence over any tag rule.</p>
+	<p>
+		The <b>Arbitrary</b> and <b>Tags</b> toolbar buttons turn each kind of
+		colouring on or off, and <b>Enabled</b>/<b>Disabled</b> turns all
+		colouring on or off.
+	</p>
+	<p>
+		Older versions coloured arbitrary entries by adding tags of the form
+		<code>neon_UUID</code>
+		, for example
+		<code>neon_e8b1d1e6-9dd4-4996-bc02-de2213986352</code>
+		. The <b>Remove Neon Tags</b> context menu item removes these from the
+		selected entries, and removing a rule for such a tag offers to remove
+		the tag from the History table as well.
+	</p>
+	<p>Colours, tag rules, and layer toggles are persisted with the ZAP
+		session, so they survive restarting that session. They are still lost
+		if the session is discarded.</p>
 	<p>The following code example shows how to add a Neonmarker
 		colorMapping via JavaScript within ZAP using a Stand Alone script.</p>
 	<p></p>
@@ -26,7 +40,7 @@
 		<code>
 		extNeon = control.getExtensionLoader().getExtension(org.zaproxy.zap.extension.neonmarker.ExtensionNeonmarker.NAME);
 		
-		// History items tagged “Comment” will be red
+		// History items tagged “Comment” will be red (returns false if the tag is unknown)
 		extNeon.addColorMapping("Comment", 0x990000);
 		</code>
 	</pre>
