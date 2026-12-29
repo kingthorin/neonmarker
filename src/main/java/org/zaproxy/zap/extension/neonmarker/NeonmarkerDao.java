@@ -22,8 +22,10 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.jdo.JDOObjectNotFoundException;
@@ -52,8 +54,7 @@ class NeonmarkerDao implements NeonmarkerStore {
                         rules.add(rule);
                     }
                     return rules;
-                },
-                List.of());
+                });
     }
 
     @Override
@@ -66,8 +67,7 @@ class NeonmarkerDao implements NeonmarkerStore {
                         colors.put(entry.getHistoryId(), new Color(entry.getColor(), true));
                     }
                     return colors;
-                },
-                Map.of());
+                });
     }
 
     @Override
@@ -79,8 +79,7 @@ class NeonmarkerDao implements NeonmarkerStore {
                         settings.put(entry.getKey(), entry.getValue());
                     }
                     return settings;
-                },
-                Map.of());
+                });
     }
 
     @Override
@@ -127,30 +126,30 @@ class NeonmarkerDao implements NeonmarkerStore {
     public void putHistoryColors(Collection<Integer> historyIds, Color color) {
         write(
                 pm -> {
-                    for (Integer historyId : historyIds) {
-                        try {
-                            pm.getObjectById(HistoryColorEntry.class, historyId)
-                                    .setColor(color.getRGB());
-                        } catch (JDOObjectNotFoundException e) {
-                            pm.makePersistent(new HistoryColorEntry(historyId, color.getRGB()));
-                        }
+                    Set<Integer> newIds = new LinkedHashSet<>(historyIds);
+                    for (HistoryColorEntry entry : findHistoryColors(pm, historyIds)) {
+                        entry.setColor(color.getRGB());
+                        newIds.remove(entry.getHistoryId());
                     }
+                    pm.makePersistentAll(
+                            newIds.stream()
+                                    .map(id -> new HistoryColorEntry(id, color.getRGB()))
+                                    .toList());
                 });
     }
 
     @Override
     public void deleteHistoryColors(Collection<Integer> historyIds) {
-        write(
-                pm -> {
-                    for (Integer historyId : historyIds) {
-                        try {
-                            pm.deletePersistent(
-                                    pm.getObjectById(HistoryColorEntry.class, historyId));
-                        } catch (JDOObjectNotFoundException e) {
-                            // Already gone.
-                        }
-                    }
-                });
+        write(pm -> pm.deletePersistentAll(findHistoryColors(pm, historyIds)));
+    }
+
+    /** Gets the existing entries for the given IDs with a single query. */
+    private static List<HistoryColorEntry> findHistoryColors(
+            PersistenceManager pm, Collection<Integer> historyIds) {
+        Query<HistoryColorEntry> query = pm.newQuery(HistoryColorEntry.class);
+        query.setFilter(":ids.contains(historyId)");
+        query.setParameters(historyIds);
+        return query.executeList();
     }
 
     @Override
@@ -165,17 +164,15 @@ class NeonmarkerDao implements NeonmarkerStore {
                 });
     }
 
-    private static <T> T read(Function<PersistenceManager, T> action, T fallback) {
+    /** Throws if the data can't be read, so a failure isn't mistaken for there being none. */
+    private static <T> T read(Function<PersistenceManager, T> action) {
         PersistenceManagerFactory pmf = TableJdo.getPmf();
         if (pmf == null) {
-            return fallback;
+            throw new IllegalStateException("The Neonmarker database is not open.");
         }
         PersistenceManager pm = pmf.getPersistenceManager();
         try {
             return action.apply(pm);
-        } catch (Exception e) {
-            LOGGER.error("Failed to load Neonmarker data:", e);
-            return fallback;
         } finally {
             pm.close();
         }

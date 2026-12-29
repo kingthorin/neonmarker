@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -101,6 +102,31 @@ class TableJdoUnitTest {
     }
 
     @Test
+    void shouldNotRegisterListenerWhenOpenFails() {
+        // Given
+        server =
+                new DatabaseServer() {
+                    @Override
+                    public String getUrl() {
+                        return "jdbc:invalid:neonmarker";
+                    }
+
+                    @Override
+                    public String getUser() {
+                        return "SA";
+                    }
+
+                    @Override
+                    public String getPassword() {
+                        return "";
+                    }
+                };
+        // When / Then
+        assertThrows(Exception.class, () -> new TableJdo(db));
+        assertEquals(List.of(), listenerCalls);
+    }
+
+    @Test
     void shouldClosePmfOnClosing() throws Exception {
         // Given
         TableJdo tableJdo = new TableJdo(db);
@@ -145,6 +171,6 @@ class TableJdoUnitTest {
         NeonmarkerDao dao = new NeonmarkerDao();
         // When / Then
         assertDoesNotThrow(() -> dao.saveRules(List.of(new ColorMapping("A", Color.RED))));
-        assertTrue(dao.loadRules().isEmpty());
+        assertThrows(IllegalStateException.class, dao::loadRules);
     }
 }

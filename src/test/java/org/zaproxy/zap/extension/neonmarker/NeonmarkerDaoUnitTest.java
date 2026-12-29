@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import javax.jdo.JDOHelper;
 import javax.jdo.PersistenceManager;
 import org.junit.jupiter.api.AfterEach;
@@ -168,6 +169,24 @@ class NeonmarkerDaoUnitTest {
         dao.deleteHistoryColors(List.of(1, 99));
         // Then
         assertEquals(Map.of(2, Color.BLUE), dao.loadHistoryColors());
+    }
+
+    @Test
+    void shouldHandleManyHistoryColors() {
+        // Given
+        List<Integer> ids = IntStream.rangeClosed(1, 20_000).boxed().toList();
+        dao.putHistoryColors(ids.subList(0, 100), Color.RED);
+        // When
+        dao.putHistoryColors(ids, Color.BLUE);
+        // Then
+        Map<Integer, Color> colors = dao.loadHistoryColors();
+        assertEquals(20_000, colors.size());
+        assertEquals(Color.BLUE, colors.get(1));
+        assertEquals(Color.BLUE, colors.get(20_000));
+        // When
+        dao.deleteHistoryColors(ids);
+        // Then
+        assertEquals(Map.of(), dao.loadHistoryColors());
     }
 
     @Test

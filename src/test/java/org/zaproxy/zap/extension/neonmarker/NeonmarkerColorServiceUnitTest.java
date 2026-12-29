@@ -496,6 +496,52 @@ class NeonmarkerColorServiceUnitTest {
         assertNull(service.getColorRules().get(0).getTag());
     }
 
+    @Test
+    void shouldNotWriteAfterFailedLoad() {
+        // Given
+        AtomicInteger writes = new AtomicInteger();
+        service.setStore(
+                new NeonmarkerStore() {
+                    @Override
+                    public List<ColorMapping> loadRules() {
+                        throw new IllegalStateException("Load failed");
+                    }
+
+                    @Override
+                    public void saveRules(List<ColorMapping> rules) {
+                        writes.incrementAndGet();
+                    }
+                });
+        service.reload();
+        // When
+        service.addEmptyRule();
+        // Then
+        assertEquals(0, writes.get());
+    }
+
+    @Test
+    void shouldNotWriteWhileSuspendedAndResumeOnReload() {
+        // Given
+        AtomicInteger writes = new AtomicInteger();
+        service.setStore(
+                new NeonmarkerStore() {
+                    @Override
+                    public void saveRules(List<ColorMapping> rules) {
+                        writes.incrementAndGet();
+                    }
+                });
+        // When
+        service.suspendStore();
+        service.addEmptyRule();
+        // Then
+        assertEquals(0, writes.get());
+        // When
+        service.reload();
+        service.addEmptyRule();
+        // Then
+        assertEquals(1, writes.get());
+    }
+
     private static class RecordingStore implements NeonmarkerStore {
         List<ColorMapping> savedRules = List.of();
         int ruleSaves;

@@ -39,8 +39,9 @@ class TableJdo implements DatabaseListener {
     TableJdo(Database db) throws DatabaseException {
         this.db = db;
 
-        db.addDatabaseListener(this);
         databaseOpen(db.getDatabaseServer());
+        // Registered last, so that a failed open leaves no listener behind.
+        db.addDatabaseListener(this);
     }
 
     // Overload resolves the unit from persistence.xml, not JNDI; all inputs are constants.

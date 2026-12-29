@@ -307,7 +307,10 @@ public class ExtensionNeonmarker extends ExtensionAdaptor implements EventConsum
         }
 
         @Override
-        public void sessionAboutToChange(Session session) {}
+        public void sessionAboutToChange(Session session) {
+            // Don't write the old session's state into the next database.
+            colorService.suspendStore();
+        }
 
         @Override
         public void sessionScopeChanged(Session session) {}

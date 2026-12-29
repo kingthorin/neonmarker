@@ -44,6 +44,9 @@ class NeonmarkerColorService {
     private final Map<Integer, Color> historyColors = new HashMap<>();
     private final Predicate<String> tagValidator;
     private final Runnable onChange;
+    private NeonmarkerStore persistentStore = NeonmarkerStore.NONE;
+
+    /** Where changes are written, {@code NONE} while the state isn't known to match the store. */
     private NeonmarkerStore store = NeonmarkerStore.NONE;
 
     private boolean arbitraryLayerEnabled = true;
@@ -55,13 +58,31 @@ class NeonmarkerColorService {
     }
 
     void setStore(NeonmarkerStore store) {
+        this.persistentStore = store;
         this.store = store;
+    }
+
+    /** Stops writing to the store until the next successful {@link #reload()}. */
+    void suspendStore() {
+        store = NeonmarkerStore.NONE;
     }
 
     /** Replaces all state with the store's contents, without writing back. */
     void reload() {
+        suspendStore();
+        List<ColorMapping> rules = List.of();
+        Map<Integer, Color> colors = Map.of();
+        Map<String, String> settings = Map.of();
+        try {
+            rules = persistentStore.loadRules();
+            colors = persistentStore.loadHistoryColors();
+            settings = persistentStore.loadSettings();
+            store = persistentStore;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Failed to load Neonmarker data, changes will not be saved:", e);
+        }
         colorRules.clear();
-        colorRules.addAll(store.loadRules());
+        colorRules.addAll(rules);
         if (colorRules.isEmpty()) {
             colorRules.add(new ColorMapping());
         }
@@ -71,8 +92,7 @@ class NeonmarkerColorService {
             }
         }
         historyColors.clear();
-        historyColors.putAll(store.loadHistoryColors());
-        Map<String, String> settings = store.loadSettings();
+        historyColors.putAll(colors);
         arbitraryLayerEnabled = !"false".equals(settings.get(SETTING_ARBITRARY_LAYER));
         tagLayerEnabled = !"false".equals(settings.get(SETTING_TAG_LAYER));
         onChange.run();
@@ -156,14 +176,14 @@ class NeonmarkerColorService {
         if (historyIds == null || historyIds.isEmpty()) {
             return;
         }
-        boolean removed = false;
+        List<Integer> removed = new ArrayList<>();
         for (Integer historyId : historyIds) {
             if (historyColors.remove(historyId) != null) {
-                removed = true;
+                removed.add(historyId);
             }
         }
-        if (removed) {
-            store.deleteHistoryColors(historyIds);
+        if (!removed.isEmpty()) {
+            store.deleteHistoryColors(removed);
             onChange.run();
         }
     }
