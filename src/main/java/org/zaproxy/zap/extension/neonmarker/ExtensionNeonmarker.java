@@ -117,8 +117,10 @@ public class ExtensionNeonmarker extends ExtensionAdaptor implements EventConsum
 
     @Override
     public void databaseOpen(Database db) throws DatabaseException, DatabaseUnsupportedException {
+        // Closing the database drops its listeners, so reconnect on every open.
         if (tableJdo != null) {
-            return;
+            tableJdo.unload();
+            tableJdo = null;
         }
         try {
             tableJdo = new TableJdo(db);
